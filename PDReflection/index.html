@@ -293,7 +293,7 @@ const KEY='pdrw-v4',SKEY='pdrw-saved-v4';
 let len='concise',sample=null,busy=null,meta=null;
 
 $('course').innerHTML=COURSES.map(([c,l])=>`<label${c==='901-00038'?' class="newrow"':''}><input type="checkbox" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('');
-const OUTS=['Updated industry knowledge','New or refreshed teaching strategies','Improved assessment practices','Technology or system knowledge','Accredited course or curriculum updates','Language, literacy and numeracy teaching approaches','Inclusive, culturally responsive or trauma-informed practice','Learner needs and support services','Professional networks and partnerships','Community engagement and connections'];
+const OUTS=['Updated industry knowledge','New or refreshed teaching strategies','Improved assessment practices','Technology or system knowledge','Accredited course or curriculum updates','LLND teaching approaches','Inclusive, culturally responsive or trauma-informed practice','Learner needs and support services','Professional networks and partnerships','Community engagement and connections'];
 $('outs').innerHTML=OUTS.map(o=>`<label><input type="checkbox" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
 const outs=()=>[...$('outs').querySelectorAll('input:checked')].map(x=>x.value);
 const setOuts=v=>{const a=Array.isArray(v)?v:[];$('outs').querySelectorAll('input').forEach(x=>x.checked=a.includes(x.value))};
