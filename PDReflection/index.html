@@ -892,7 +892,7 @@ $('savedList').addEventListener('click',e=>{
 let armed=false;
 $('clear').addEventListener('click',()=>{
  if(!armed){armed=true;$('clear').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('clear').textContent='Clear'},3000);return}
- armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);renderX([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');dirty=false;setGo();
+ armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);setPicked([]);renderX([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');dirty=false;setGo();
 });
 
 $('sample').addEventListener('click',()=>{
