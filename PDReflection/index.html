@@ -171,14 +171,13 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <div class="cgrid wide" id="outs" role="group" aria-labelledby="outlbl"></div>
 <label id="courselbl">Courses you teach <small>(tick all that apply)</small></label>
 <div class="cgrid" id="course" role="group" aria-labelledby="courselbl"></div>
-<label>Length</label>
-<div class="seg" id="len" role="group" aria-label="Length">
+<div class="seg" id="len" role="group" aria-label="Length" hidden>
 <button type="button" data-v="concise" aria-pressed="true">Concise (~150 words)</button>
 <button type="button" data-v="fuller" aria-pressed="false">Fuller (~250 words)</button>
 </div>
 <div class="btns">
 <button class="btn" id="go" type="submit">Write my reflection</button>
-<button class="btn ghost" id="sample" type="button">Try an example</button>
+<button class="btn ghost" id="sample" type="button" hidden>Try an example</button>
 <button class="btn ghost" id="clear" type="button">Clear</button>
 </div>
 </div>
@@ -306,7 +305,7 @@ Impact
 I will apply this learning by using AI tools to support the development of learning resources and teaching activities. I will also guide students on the appropriate use of AI and incorporate discussions about ethical and responsible AI use into learning activities where relevant. This will help maintain contemporary teaching practices and support students to develop skills that are increasingly relevant in the workplace.`;
 
 const KEY='pdrw-v4',SKEY='pdrw-saved-v4';
-let len='concise',sample=null,busy=null,meta=null;
+let len='fuller',sample=null,busy=null,meta=null;
 
 $('course').innerHTML=COURSES.map(([c,l])=>`<label${c==='901-00038'?' class="newrow"':''}><input type="checkbox" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('');
 const OUTS=['Updated industry knowledge','New or refreshed teaching strategies','Improved assessment practices','Technology or system knowledge','Accredited course or curriculum updates','LLND teaching approaches','Inclusive, culturally responsive or trauma-informed practice','Learner needs and support services','Professional networks and partnerships','Community engagement and connections'];
@@ -319,7 +318,7 @@ const setPicked=v=>{const a=Array.isArray(v)?v:v?[v]:[];$('course').querySelecto
 $('type').innerHTML='<option value="">Change activity type...</option>'+CATS.map(([c,l])=>`<optgroup label="${esc(c)}">${l.map(([id,n])=>`<option value="${id}">${esc(n)}</option>`).join('')}</optgroup>`).join('');
 const course=()=>{const sel=COURSES.filter(x=>picked().includes(x[0]));const seen=new Set(),all=[];sel.forEach(([,l])=>l.forEach(x=>{if(!seen.has(x[0])){seen.add(x[0]);all.push(x)}}));return[sel.map(x=>x[0]).join(', '),all,sel]};
 $('len').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;len=b.dataset.v;[...$('len').children].forEach(x=>x.setAttribute('aria-pressed',x===b));persist()});
-const setLen=v=>{len=v==='fuller'?'fuller':'concise';[...$('len').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===len))};
+const setLen=v=>{len='fuller';[...$('len').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===len))};
 
 function persist(){store.set(KEY,{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),len,draft:$('draft').value,meta})}
 $('summary').addEventListener('input',persist);$('video').addEventListener('input',persist);['provider','mode','adate'].forEach(k=>$(k).addEventListener('input',persist));$('mode').addEventListener('change',persist);$('course').addEventListener('change',persist);
@@ -447,7 +446,7 @@ The teacher's courses are accredited courses (VU/NAT units), not training packag
 ESOL context: ESOL courses build underpinning language, literacy and numeracy skills for vocational and further study pathways, so there is no single industry; currency means keeping up with developments in language teaching and learning, and with the broader systems and cultural knowledge (settlement, services, workplaces, further study) that ESOL delivery covers. Frame industry relevance and currency in those terms.
 Never write about what information you do or don't have, and never say the teacher will revisit, confirm or add details later. If the material is thin on some point, write confidently and concisely about what it does show, without inventing specifics.
 Match the verb to how the teacher took part, as given by the delivery mode: for example "watched a recording of" for a recording, "listened to" for a podcast, "read" for reading, "completed" for a self-paced module, "attended" only for a live or face-to-face event. Keep the provider, date and activity type exactly as given.
-Write in the first person, Australian English, concise and professional, about ${len==='fuller'?250:150} words in total. Each section must add new information. Avoid generic phrases such as "valuable insights". Do not exaggerate. Do not invent dates, names, numbers or quotes.
+Write in the first person, Australian English, concise and professional, between 200 and 250 words in total. Each section must add new information. Avoid generic phrases such as "valuable insights". Do not exaggerate. Do not invent dates, names, numbers or quotes.
 ${fa?.ci===5?'This activity is an application of technical skills: do not claim it proves industry currency; describe it as maintaining technical skills.\n':''}
 Sample reflection from the guidance, for tone and structure only:
 ${EXAMPLE}
@@ -584,7 +583,29 @@ function sampleRefs(text,c){
  const m=matchSamples(text,c,'').slice(0,2).map(r=>r.x);
  return `Two sample reflections from the teacher's library that are closest to this PD, for style, level of detail and the kind of outcomes and impact expected. Do not copy their facts:\n${m.map(x=>`Sample ${x.n} (${x.ty}, ${x.d}):\nActivity\n${x.A}\nOutcome\n${x.O}\nImpact\n${x.I}`).join('\n\n')}\n`;
 }
+const BENEFIT={'Updated industry knowledge':'work with current, relevant information and examples','New or refreshed teaching strategies':'get more varied and better-supported practice in class','Improved assessment practices':'understand what is expected of them and show what they can do','Technology or system knowledge':'build their digital skills alongside their English','Accredited course or curriculum updates':'work towards the current course requirements','LLND teaching approaches':'build their language, literacy, numeracy and digital skills at a level that suits them','Inclusive, culturally responsive or trauma-informed practice':'feel safe, respected and able to take part','Learner needs and support services':'find the support and pathways they need','Professional networks and partnerships':'benefit from ideas and resources shared across my network','Community engagement and connections':'connect with programs and services in their local community'};
+const wc=t=>(t.match(/\S+/g)||[]).length;
 function localDraft(summary,material,c,forceAct){
+ const v=draftCore(summary,material,c,forceAct);
+ const text=[summary,material].filter(Boolean).join('\n\n').replace(/^--- .+? ---$/gm,'');
+ const A=v.activitySection.split(/(?<=[.!?])\s+/),O=v.outcomeSection.split(/(?<=[.!?])\s+/),I=v.impactSection.split(/(?<=[.!?])\s+/);
+ const total=()=>wc(A.join(' '))+wc(O.join(' '))+wc(I.join(' '));
+ const more=[...keySents(summary||'',8),...keySents(material||'',8,true)].map(toPast).filter(x=>{if(A.includes(x)||O.includes(x))return false;const w=(x.match(/[A-Za-z]{4,}/g)||[]).map(stem),aw=new Set((A.join(' ').match(/[A-Za-z]{4,}/g)||[]).map(stem));return w.filter(z=>aw.has(z)).length<w.length*.5});
+ const ben=[...new Set(outs().map(o=>BENEFIT[o]).filter(Boolean))].slice(0,2);
+ const extras=[
+  ['I',`This will help my learners ${ben.length?ben.join(' and '):'get clearer, better-supported practice in the skills they need'}.`],
+  ['O','It also helped me reflect on how my current teaching practice compares with the approaches presented.'],
+  ['O','I can also see how these ideas could be adapted for learners at different levels in my classes.'],
+  ['I','Applying this keeps my teaching current with developments in adult English language teaching and with the needs of my learners.'],
+  ['I','I will review how well these changes work at the end of the term and adjust my approach where needed.'],
+  ['I','I will also share what I learned with colleagues in my teaching team.']];
+ const has=x=>[...O,...I].some(y=>y.includes(x.slice(0,30)));
+ while(total()<200&&more.length){const x=more.shift();if(wc(x)+total()<=250)A.push(x)}
+ for(const [k,x] of extras){if(total()>=200)break;if(has(x))continue;if(total()+wc(x)<=250)(k==='O'?O:I).push(x)}
+ while(total()>250&&A.length>1)A.pop();
+ return{...v,activitySection:A.join(' '),outcomeSection:O.join(' '),impactSection:I.join(' ')};
+}
+function draftCore(summary,material,c,forceAct){
  const fileT=[...material.matchAll(/^--- (.+?) ---$/gm)].map(m=>m[1].replace(/\.[a-z0-9]+$/i,'').replace(/[-_]+/g,' ').replace(/\b(week|wk|day|session|module|lesson|part|slides?|ppt|pptx|pdf|docx?|final|v)\s*\d*\b/gi,' ').replace(/^[\s\d.]+/,'').replace(/\s+/g,' ').trim()).filter(x=>x.split(' ').length>=2);
  material=material.replace(/^--- .+? ---$/gm,'');
  const text=[summary,material].filter(Boolean).join('\n\n');
@@ -628,10 +649,10 @@ function localDraft(summary,material,c,forceAct){
    const u2=units.length?units:tu,uT=u2.length?u2.slice(0,2).map(u=>`${u} ${UNIT[u]}`).join('; '):'';
    let imp=is.join(' ');
    if(!/\b(?:VU|NAT)\d{5,9}\b|\d{5}(?:VIC|NAT)|901-00038/.test(imp))imp=`I will apply this in my ${cTxt} classes${uT?`, particularly in ${uT}`:''}. `+imp.replace(/^I will /,'I will also ');
-   return{activity:act,factors,units:u2,activitySection:activity,outcomeSection:os.join(' '),impactSection:imp+(fuller?' I will also share what I learned with colleagues in my teaching team.':''),sample:x};
+   return{activity:act,factors,units:u2,activitySection:activity,outcomeSection:os.join(' '),impactSection:imp,sample:x};
   }
  }
- const impact=`I will apply this in my ${cTxt} classes${unitTxt?`, particularly in ${unitTxt}`:''}. `+aList.map((a,i)=>`I will ${i?'also ':''}${a}.`).join(' ')+(fuller?' I will also share what I learned with colleagues in my teaching team.':'');
+ const impact=`I will apply this in my ${cTxt} classes${unitTxt?`, particularly in ${unitTxt}`:''}. `+aList.map((a,i)=>`I will ${i?'also ':''}${a}.`).join(' ');
  return{activity:act,factors,units,activitySection:activity,outcomeSection:outcome,impactSection:impact};
 }
 
@@ -737,7 +758,7 @@ Instructions:
 - Activity: say what the PD was, who ran it, when and how I took part, and its focus.
 - Outcome: say specifically what I learned or updated${outs().length?', focusing on what I gained (listed below)':''}.
 - Impact: say how I will apply it in my teaching (future tense, "I will..."), and name 1 to 3 of the most relevant units from my courses below by code and title.
-- Write in the first person, Australian English, concise and professional, about ${len==='fuller'?250:150} words in total.
+- Write in the first person, Australian English, concise and professional, between 200 and 250 words in total.
 - Match the verb to how the teacher took part, as given by the delivery mode: for example "watched a recording of" for a recording, "listened to" for a podcast, "read" for reading, "completed" for a self-paced module, "attended" only for a live or face-to-face event. Keep the provider, date and activity type exactly as given.
 - Use only facts from my details. Do not invent dates, names, numbers or quotes. Do not mention missing information.
 - Do not use generic phrases such as "valuable insights", do not repeat points across sections, do not exaggerate, and do not claim results that have not happened yet.
