@@ -312,7 +312,7 @@ const KEY='pdrw-v4',SKEY='pdrw-saved-v4';
 let len='fuller',sample=null,busy=null,meta=null;
 
 $('course').innerHTML=COURSES.map(([c,l])=>`<label${c==='901-00038'?' class="newrow"':''}><input type="checkbox" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('');
-const OUTS=['Updated industry knowledge','New or refreshed teaching strategies','Improved assessment practices','Technology or system knowledge','Accredited course or curriculum updates','LLND teaching approaches','Inclusive, culturally responsive or trauma-informed practice','Learner needs and support services','Professional networks','Community engagement and connections'];
+const OUTS=['Updated industry knowledge','New / refreshed teaching strategies','Improved assessment practices','Technology or system knowledge','Accredited course or curriculum updates','LLND teaching approaches','Inclusive, culturally responsive or trauma-informed practice','Learner needs and support services','Professional networks','Community engagement and connections'];
 $('outs').innerHTML=OUTS.map(o=>`<label><input type="checkbox" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('');
 const outs=()=>[...$('outs').querySelectorAll('input:checked')].map(x=>x.value);
 const setOuts=v=>{const a=Array.isArray(v)?v:[];$('outs').querySelectorAll('input').forEach(x=>x.checked=a.includes(x.value))};
@@ -548,7 +548,7 @@ function pickUnits(text,courses){
 }
 const OUTMAP={
  'Updated industry knowledge':['updated my understanding of current practice in adult English language teaching','bring current examples and information into my class materials'],
- 'New or refreshed teaching strategies':['picked up practical teaching strategies I can use with my learners','trial these strategies in my lessons and note how learners respond'],
+ 'New / refreshed teaching strategies':['picked up practical teaching strategies I can use with my learners','trial these strategies in my lessons and note how learners respond'],
  'Improved assessment practices':['refreshed my understanding of how to design and conduct assessment','review my assessment tasks and marking guides so they reflect this'],
  'Technology or system knowledge':['became more confident with the tools and technology demonstrated','use these tools to prepare learning resources and support learners in class'],
  'Accredited course or curriculum updates':['updated my knowledge of the accredited course and curriculum requirements','check my session plans and resources against the current requirements'],
@@ -599,7 +599,7 @@ function sampleRefs(text,c){
  const m=matchSamples(text,c,'').slice(0,2).map(r=>r.x);
  return `Two sample reflections from the teacher's library that are closest to this PD, for style, level of detail and the kind of outcomes and impact expected. Do not copy their facts:\n${m.map(x=>`Sample ${x.n} (${x.ty}, ${x.d}):\nActivity\n${x.A}\nOutcome\n${x.O}\nImpact\n${x.I}`).join('\n\n')}\n`;
 }
-const BENEFIT={'Updated industry knowledge':'work with current, relevant information and examples','New or refreshed teaching strategies':'get more varied and better-supported practice in class','Improved assessment practices':'understand what is expected of them and show what they can do','Technology or system knowledge':'build their digital skills alongside their English','Accredited course or curriculum updates':'work towards the current course requirements','LLND teaching approaches':'build their language, literacy, numeracy and digital skills at a level that suits them','Inclusive, culturally responsive or trauma-informed practice':'feel safe, respected and able to take part','Learner needs and support services':'find the support and pathways they need','Professional networks':'benefit from ideas and resources shared across my network','Community engagement and connections':'connect with programs and services in their local community'};
+const BENEFIT={'Updated industry knowledge':'work with current, relevant information and examples','New / refreshed teaching strategies':'get more varied and better-supported practice in class','Improved assessment practices':'understand what is expected of them and show what they can do','Technology or system knowledge':'build their digital skills alongside their English','Accredited course or curriculum updates':'work towards the current course requirements','LLND teaching approaches':'build their language, literacy, numeracy and digital skills at a level that suits them','Inclusive, culturally responsive or trauma-informed practice':'feel safe, respected and able to take part','Learner needs and support services':'find the support and pathways they need','Professional networks':'benefit from ideas and resources shared across my network','Community engagement and connections':'connect with programs and services in their local community'};
 const wc=t=>(t.match(/\S+/g)||[]).length;
 function localDraft(summary,material,c,forceAct){
  const v=draftCore(summary,material,c,forceAct);
@@ -652,7 +652,7 @@ function draftCore(summary,material,c,forceAct){
  if(ks[0]&&/^I (\w+ed|read|took|went|met|did|gave|ran|heard|saw|joined|spent|led|taught|wrote|sat)\b/.test(ks[0])&&summary.trim().startsWith(ks[0].slice(0,20))){s1=(date?`In ${date}, `:'')+(date?ks[0]:ks[0]);ks.shift()}
  const activity=[s1,...ks].join(' ');
  let chosen=outs().filter(o=>OUTMAP[o]);
- if(!chosen.length){chosen=['New or refreshed teaching strategies'];if(THEMES[0][0].test(text))chosen.unshift('Technology or system knowledge');if(/assess/i.test(text))chosen.push('Improved assessment practices')}
+ if(!chosen.length){chosen=['New / refreshed teaching strategies'];if(THEMES[0][0].test(text))chosen.unshift('Technology or system knowledge');if(/assess/i.test(text))chosen.push('Improved assessment practices')}
  chosen=chosen.slice(0,fuller?3:2);
  const subj=title||topic||'the content covered';
  const oList=chosen.map(o=>OUTMAP[o][0]);
