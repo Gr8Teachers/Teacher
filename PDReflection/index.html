@@ -96,7 +96,7 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 .saved li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
 .saved button{background:none;border:0;color:var(--acc);font:500 17px Calibri,Carlito,"Segoe UI",Arial,sans-serif;cursor:pointer;min-height:40px;padding:0 6px}
 #copilot{margin-top:28px}#copilot a{color:var(--acc)}.steps2{margin:0 0 14px;padding-left:22px}.steps2 li{margin:6px 0}
-.xunits details{border:1px solid var(--line);border-radius:10px;background:var(--field);margin:0 0 8px;padding:0 14px}.xunits summary{cursor:pointer;padding:10px 0;font-weight:600}.xunits label{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;font-weight:400}.xunits label input{margin-top:4px;flex:none;width:18px;height:18px;min-height:0;padding:0}.xunits label span{flex:1;min-width:0}.xunits .none{color:var(--soft);font-size:16px;margin:0}
+.xrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}#xsum{color:var(--soft);font-size:16px}#xdlg{width:min(760px,92vw);max-height:85vh;border:1px solid var(--line);border-radius:14px;padding:20px 24px;background:var(--bg);color:var(--ink)}#xdlg::backdrop{background:rgba(15,20,28,.5)}#xdlg h3{margin:0 0 4px;font-size:23px}#xdlg .btns{position:sticky;bottom:-20px;background:var(--bg);padding:12px 0;margin:0}.xunits fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:8px 14px}.xunits legend{font-weight:600;padding:0 6px}.xunits label{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;font-weight:400}.xunits label input{margin-top:4px;flex:none;width:18px;height:18px;min-height:0;padding:0}.xunits label span{flex:1;min-width:0}.xunits .none{color:var(--soft);font-size:16px;margin:0}
 </style>
 </head>
 <body>
@@ -172,8 +172,9 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <div class="cgrid wide" id="outs" role="group" aria-labelledby="outlbl"></div>
 <label id="courselbl">Courses you teach <small>(tick all that apply)</small></label>
 <div class="cgrid" id="course" role="group" aria-labelledby="courselbl"></div>
-<label id="xulbl">Units to add in the reflection <small>(optional: tick any other units you will apply this PD to)</small></label>
-<div class="xunits" id="xunits" role="group" aria-labelledby="xulbl"></div>
+<label>Units to add in the reflection <small>(optional)</small></label>
+<div class="xrow"><button class="btn ghost" id="xopen" type="button">Add units...</button><span id="xsum">None added</span></div>
+<dialog id="xdlg" aria-labelledby="xdh"><h3 id="xdh">Units to add in the reflection</h3><p class="hint">Tick any other units you will apply this PD to. They will be named in the Impact section.</p><div class="xunits" id="xunits"></div><div class="btns"><button class="btn" id="xdone" type="button">Done</button></div></dialog>
 <div class="seg" id="len" role="group" aria-label="Length" hidden>
 <button type="button" data-v="concise" aria-pressed="true">Concise (~150 words)</button>
 <button type="button" data-v="fuller" aria-pressed="false">Fuller (~250 words)</button>
@@ -326,10 +327,13 @@ const setLen=v=>{len='fuller';[...$('len').children].forEach(x=>x.setAttribute('
 function persist(){store.set(KEY,{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),xunits:xunits(),len,draft:$('draft').value,meta})}
 $('summary').addEventListener('input',persist);$('video').addEventListener('input',persist);['provider','mode','adate'].forEach(k=>$(k).addEventListener('input',persist));$('mode').addEventListener('change',persist);const xunits=()=>[...$('xunits').querySelectorAll('input:checked')].map(x=>x.value);
 function renderX(keep){const k=new Set(keep||xunits()),sel=COURSES.filter(x=>picked().includes(x[0]));
- $('xunits').innerHTML=sel.length?sel.map(([c,l])=>{const any=l.some(([u])=>k.has(u));return`<details${any?' open':''}><summary>${esc(c)} units</summary>${l.map(([u,t])=>`<label><input type="checkbox" value="${esc(u)}"${k.has(u)?' checked':''}><span><b>${esc(u)}</b> ${esc(t)}</span></label>`).join('')}</details>`}).join(''):'<p class="none">Tick a course above to see its units.</p>'}
+ $('xunits').innerHTML=sel.length?sel.map(([c,l])=>`<fieldset><legend>${esc(c)}</legend>${l.map(([u,t])=>`<label><input type="checkbox" value="${esc(u)}"${k.has(u)?' checked':''}><span><b>${esc(u)}</b> ${esc(t)}</span></label>`).join('')}</fieldset>`).join(''):'<p class="none">Tick a course first to see its units.</p>';xsel()}
+function xsel(){const x=xunits();$('xsum').textContent=x.length?x.join(', '):'None added'}
+$('xopen').addEventListener('click',()=>{renderX();const d=$('xdlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
+$('xdone').addEventListener('click',()=>{const d=$('xdlg');d.close?d.close():d.removeAttribute('open');xsel();persist()});
 renderX([]);
 $('course').addEventListener('change',()=>{renderX();persist()});
-$('xunits').addEventListener('change',persist);
+$('xunits').addEventListener('change',()=>{xsel();persist()});
 $('draft').addEventListener('input',()=>{count();persist();$('review').hidden=true});
 function count(){const n=($('draft').value.match(/\S+/g)||[]).length;$('wc').textContent=n+(n===1?' word':' words')}
 function status(t,err){$('status').textContent=t;$('status').className='status'+(err?' err':'')}
