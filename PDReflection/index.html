@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PD reflection writer</title>
+<title>PD Reflection Writing Assistant</title>
 <meta name="claude:search" content="A writing assistant for VET teachers: paste a short summary of a professional learning or industry engagement activity or upload notes, slides or screenshots, choose the courses you teach, and get a concise reflection in the Activity, Outcome, Impact model. It identifies the activity type, currency factors, relevant units and suggested evidence, then checks the reflection against a review checklist. Clean two-column layout with a short form on one side and the draft on the other.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -15,6 +15,7 @@
 --ok:light-dark(#11703a,#6fd69a);--warn:light-dark(#a34700,#ffb27a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
 header{background:var(--band);color:#fff;padding:28px 20px 24px}
@@ -23,14 +24,15 @@ header h1{font-size:clamp(32px,5vw,46px)}
 header p{margin:8px 0 0;max-width:70ch;color:#d9dcff}
 .steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
 .steps li{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 14px;font-size:14px}
-main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;padding:24px 20px 60px}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding:24px 20px 60px}
+#f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px}
+@media(max-width:900px){#f{grid-template-columns:minmax(0,1fr)}#f .col+.col{margin-top:24px}}
 h2{font-size:25px;margin-bottom:4px}
 .hint{color:var(--soft);font-size:14px;margin:0 0 6px}
 label{display:block;font-weight:500;font-size:15px;margin:16px 0 6px}
 label small{font-weight:400;color:var(--soft)}
 input,textarea,select{width:100%;font:16px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-#summary{min-height:240px;resize:vertical}
+#summary{min-height:200px;resize:vertical}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
 .seg button{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:9px 16px;min-height:44px;font:500 15px Inter,sans-serif;cursor:pointer}
@@ -85,13 +87,14 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 </head>
 <body>
 <header><div class="in">
-<h1>PD reflection writer</h1>
+<h1>PD Reflection Writing Assistant</h1>
 <p>Paste a short summary of your professional learning or industry engagement activity, or upload your notes, slides or screenshots, and tick the courses you teach. You get a reflection for your Individual Delivery Profile in the Activity, Outcome, Impact model, ready to check and copy.</p>
-<ul class="steps"><li>1. Paste a PD summary or upload notes, slides or screenshots</li><li>2. Tick your courses</li><li>3. Review, edit and copy</li></ul>
+<ul class="steps"><li>1. Paste a PD summary or upload notes, slides or screenshots</li><li>2. Tick what you gained and your courses</li><li>3. Review, edit and copy</li></ul>
 </div></header>
 
 <main>
 <form id="f" autocomplete="off">
+<div class="col">
 <h2>Your PD</h2>
 <div class="row3">
 <div><label for="provider">Provider</label><input id="provider" placeholder="e.g. TAFE NSW Teaching and Learning"></div>
@@ -115,6 +118,9 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <ul class="flist" id="flist"></ul>
 <label for="video">Video or recording link <small>(optional, saved with your reflection for your records)</small></label>
 <input id="video" type="url" inputmode="url" placeholder="https://...">
+</div>
+<div class="col">
+<h2>Your teaching</h2>
 <label id="outlbl">Outcome: what you gained <small>(tick all that apply)</small></label>
 <div class="cgrid wide" id="outs" role="group" aria-labelledby="outlbl"></div>
 <label id="courselbl">Courses you teach <small>(tick all that apply)</small></label>
@@ -128,6 +134,7 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <button class="btn" id="go" type="submit">Write my reflection</button>
 <button class="btn ghost" id="sample" type="button">Try an example</button>
 <button class="btn ghost" id="clear" type="button">Clear</button>
+</div>
 </div>
 </form>
 
