@@ -691,7 +691,7 @@ async function write(forceAct){
   const v=localDraft(summary,g.material,c,forceAct);
   $('draft').value=[['Activity',v.activitySection],['Outcome',v.outcomeSection],['Impact',v.impactSection]].map(([h,t])=>`${h}\n${t}`).join('\n\n');
   meta={activity:v.activity,factors:v.factors,units:v.units,course:c[0]};
-  count();renderMeta();persist();$('redo').hidden=false;
+  count();renderMeta();persist();$('redo').hidden=false;dirty=false;setGo();
   showChecks(localCheck($('draft').value,{title:summary||'x'}),'Quick automatic check. Items marked ? need your own judgement.');
   const skip=[...g.problems,...pics];
   status((v.sample?`Done. The Outcome and Impact are adapted from sample ${v.sample.n}, "${v.sample.t}", in the sample library. Check they match what you actually learned and plan to do, and edit anything you like before you copy it.`:'Done. This is a general reflection built from your summary. Read it through and edit anything you like before you copy it.')+(skip.length?` Not used: ${skip.join(', ')}.`:''));
@@ -724,7 +724,7 @@ async function write(forceAct){
   if(!secs.length)throw new Error('empty');
   $('draft').value=secs.map(([h,t])=>`${h}\n${t.trim()}`).join('\n\n');
   meta={activity:act,factors,units,course:c[0]};
-  count();renderMeta();persist();$('redo').hidden=false;
+  count();renderMeta();persist();$('redo').hidden=false;dirty=false;setGo();
   status('Checking it against the review requirements...');
   let r=await aiReview($('draft').value);
   const fails=r.rows.filter(x=>x.s==='n');
@@ -801,6 +801,10 @@ $('cpPrompt').addEventListener('click',async()=>{
  catch{n.textContent='Copying was blocked by the browser. Try again, or use a different browser.'}
 });
 $('f').addEventListener('submit',e=>{e.preventDefault();write()});
+let dirty=false;
+function setGo(){$('go').textContent=dirty&&$('draft').value.trim()?'Update my reflection':'Write my reflection'}
+const markDirty=e=>{if(e&&e.target&&e.target.id==='draft')return;if($('draft').value.trim()){dirty=true;setGo()}};
+$('f').addEventListener('input',markDirty);$('f').addEventListener('change',markDirty);$('xdone').addEventListener('click',markDirty);
 $('type').addEventListener('change',()=>{const v=$('type').value;if(v){status('Rewriting for '+ACTS[v].name+'...');write(v)}});
 $('redo').addEventListener('click',()=>write(meta?.activity||''));
 
@@ -888,7 +892,7 @@ $('savedList').addEventListener('click',e=>{
 let armed=false;
 $('clear').addEventListener('click',()=>{
  if(!armed){armed=true;$('clear').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('clear').textContent='Clear'},3000);return}
- armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);renderX([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');
+ armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);renderX([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');dirty=false;setGo();
 });
 
 $('sample').addEventListener('click',()=>{
