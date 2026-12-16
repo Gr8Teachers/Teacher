@@ -559,7 +559,7 @@ function matchSamples(text,c,act){
   let kw=0;tw.forEach(w=>{if(x.w.has(w))kw+=(IDF[w]||0)*(x.tw.has(w)?2:1)});
   const so=x.s.filter(i=>sk.has(i)).length;
   const sc=kw+so*1.5+(x.a===act?3:0)+Math.min(2,x.k.filter(k=>mine.includes(k)).length)+(mg&&modeGroup(x.d)===mg?.5:0)+(bonus.has(x.n)?3:0);
-  return{x,sc,kw,strong:kw>=8};
+  return{x,sc,kw,strong:kw>=10};
  }).sort((a,b)=>b.sc-a.sc);
 }
 function adaptSample(t,units,cTxt){
@@ -569,6 +569,15 @@ function adaptSample(t,units,cTxt){
  return t.replace(/\b(\d{5}(?:VIC|NAT)|901-00038)\b(?:(?:,| and) (?:\d{5}(?:VIC|NAT)|901-00038))*/g,cTxt)
   .replace(/\b((?:VU|NAT)\d{5,9})((?:,| and| or) \1\b)+/g,'$1').replace(/\b(\S+) and \1\b/g,'$1');
 }
+const NUMW=/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twice|half|weekly|fortnightly|monthly)\b/gi;
+function supported(sent,text){
+ const tw=wset(text),tl=text.toLowerCase();
+ const odd=[...wset(sent)].filter(w=>(IDF[w]||0)>=3&&!tw.has(w)).length;
+ const nums=(sent.match(NUMW)||[]).filter(n=>!tl.includes(n.toLowerCase())).length;
+ const names=(sent.slice(1).match(/\b[A-Z][a-z]+[A-Z]?\w*\b/g)||[]).filter(n=>!/^(I|TAFE|NSW|English|ESOL|EAL|AI|Australian)$/.test(n)&&!tl.includes(n.toLowerCase())).length;
+ return odd<=2&&!nums&&!names&&!/^We (found|agreed|noticed)/.test(sent);
+}
+function keepSupported(t,text){return t.split(/(?<=[.!?])\s+/).filter(x=>supported(x,text))}
 function sampleRefs(text,c){
  const m=matchSamples(text,c,'').slice(0,2).map(r=>r.x);
  return `Two sample reflections from the teacher's library that are closest to this PD, for style, level of detail and the kind of outcomes and impact expected. Do not copy their facts:\n${m.map(x=>`Sample ${x.n} (${x.ty}, ${x.d}):\nActivity\n${x.A}\nOutcome\n${x.O}\nImpact\n${x.I}`).join('\n\n')}\n`;
@@ -604,8 +613,13 @@ function localDraft(summary,material,c,forceAct){
  const best=matchSamples(text,c,act)[0];
  if(best?.strong){
   const x=best.x,tu=units.length?units:x.u.filter(u=>c[1].some(([y])=>y===u));
-  const o2=adaptSample(x.O,tu,cTxt),i2=adaptSample(x.I,tu,cTxt);
-  return{activity:act,factors,units:units.length?units:tu,activitySection:activity,outcomeSection:o2,impactSection:i2+(fuller?' I will also share what I learned with colleagues in my teaching team.':''),sample:x};
+  const os=keepSupported(adaptSample(x.O,tu,cTxt),text),is=keepSupported(adaptSample(x.I,tu,cTxt),text);
+  if(os.length&&is.some(z=>/^I will/.test(z))){
+   const u2=units.length?units:tu,uT=u2.length?u2.slice(0,2).map(u=>`${u} ${UNIT[u]}`).join('; '):'';
+   let imp=is.join(' ');
+   if(!/\b(?:VU|NAT)\d{5,9}\b|\d{5}(?:VIC|NAT)|901-00038/.test(imp))imp=`I will apply this in my ${cTxt} classes${uT?`, particularly in ${uT}`:''}. `+imp.replace(/^I will /,'I will also ');
+   return{activity:act,factors,units:u2,activitySection:activity,outcomeSection:os.join(' '),impactSection:imp+(fuller?' I will also share what I learned with colleagues in my teaching team.':''),sample:x};
+  }
  }
  const impact=`I will apply this in my ${cTxt} classes${unitTxt?`, particularly in ${unitTxt}`:''}. `+aList.map((a,i)=>`I will ${i?'also ':''}${a}.`).join(' ')+(fuller?' I will also share what I learned with colleagues in my teaching team.':'');
  return{activity:act,factors,units,activitySection:activity,outcomeSection:outcome,impactSection:impact};
