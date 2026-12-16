@@ -95,6 +95,7 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 .saved{list-style:none;padding:0;margin:8px 0 0}
 .saved li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
 .saved button{background:none;border:0;color:var(--acc);font:500 17px Calibri,Carlito,"Segoe UI",Arial,sans-serif;cursor:pointer;min-height:40px;padding:0 6px}
+#copilot{margin-top:28px}#copilot a{color:var(--acc)}.steps2{margin:0 0 14px;padding-left:22px}.steps2 li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -209,6 +210,21 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <details><summary>Saved reflections (this browser only)</summary><ul class="saved" id="savedList"></ul></details>
 </div>
 </section>
+<details class="guide" id="copilot">
+<summary>Want a more polished draft? Use Copilot</summary>
+<div class="gbody">
+<p>Copilot can turn your PD details into a more polished reflection. The prompt includes your summary or file text, the PD details, the outcomes and courses you ticked with their units, and the Activity, Outcome and Impact requirements with the review checklist.</p>
+<ol class="steps2">
+<li>Fill in the form above: paste a summary or upload your files, and tick your outcomes and courses.</li>
+<li>Press <b>Copy prompt for Copilot</b>.</li>
+<li>Open <a href="https://m365.cloud.microsoft/chat" target="_blank" rel="noopener">Microsoft 365 Copilot Chat</a> and sign in with your work account.</li>
+<li>Paste the prompt into the chat box and send it.</li>
+<li>Read the draft, edit anything that isn't accurate, then paste it into your Individual Delivery Profile.</li>
+</ol>
+<div class="btns"><button class="btn" id="cpPrompt" type="button">Copy prompt for Copilot</button></div>
+<p class="status" id="cpnote" role="status"></p>
+</div>
+</details>
 </main>
 
 <script>
@@ -635,6 +651,49 @@ Return JSON only: {"activitySection":"...","outcomeSection":"...","impactSection
   else status('Something went wrong writing the reflection. Please try again.',true);
  }finally{$('go').disabled=$('redo').disabled=false}
 }
+
+const CPMAX=12000;
+async function copilotPrompt(){
+ const c=course();let summary=$('summary').value.trim(),material='';
+ if(files.length)material=(await gather()).material;
+ let note='';
+ const all=[summary,material?`From the uploaded files:\n${material}`:''].filter(Boolean).join('\n\n');
+ let src=all;if(src.length>CPMAX){src=src.slice(0,CPMAX)+'\n[cut short]';note=' Your material was long, so only the first part is in the prompt.'}
+ const units=c[2].map(([code,l])=>`${code}:\n`+l.map(([u,n])=>`- ${u} ${n}`).join('\n')).join('\n');
+ const det=[['Provider',$('provider').value.trim()],['Delivery mode',$('mode').value],['Date accessed',(()=>{const v=$('adate').value;if(!v)return'';const[y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-AU',{day:'numeric',month:'long',year:'numeric'})})()],['What I gained',outs().join('; ')]].filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join('\n');
+ const text=`Write a reflection for my Individual Delivery Profile (IDP). I am a TAFE NSW teacher of English for speakers of other languages (ESOL) to adult learners.
+
+${GUIDE}
+
+Here is a sample of the style I want:
+${EXAMPLE}
+
+Instructions:
+- Use three headings: Activity, Outcome, Impact.
+- Activity: say what the PD was, who ran it, when and how I took part, and its focus.
+- Outcome: say specifically what I learned or updated${outs().length?', focusing on what I gained (listed below)':''}.
+- Impact: say how I will apply it in my teaching (future tense, "I will..."), and name 1 to 3 of the most relevant units from my courses below by code and title.
+- Write in the first person, Australian English, concise and professional, about ${len==='fuller'?250:150} words in total.
+- Use only facts from my details. Do not invent dates, names, numbers or quotes. Do not mention missing information.
+- Do not use generic phrases such as "valuable insights", do not repeat points across sections, do not exaggerate, and do not claim results that have not happened yet.
+- Before you answer, check the reflection against this list and fix anything that fails: ${CRIT.map(x=>x[1].toLowerCase()).join('; ')}.
+- Give only the reflection, then one line listing the units you linked.
+
+${det?`PD details:\n${det}\n\n`:''}About the PD:
+${src||'(I have not added a summary yet.)'}
+
+My courses and their units:
+${units||'(No course ticked.)'}`;
+ return{text,note};
+}
+$('cpPrompt').addEventListener('click',async()=>{
+ const n=$('cpnote');
+ if(!$('summary').value.trim()&&!files.length){n.textContent='Paste a summary or upload your files in the form above first.';return}
+ if(!picked().length){n.textContent='Tick at least one course you teach first.';return}
+ const {text,note}=await copilotPrompt();
+ try{await navigator.clipboard.writeText(text);n.textContent='Prompt copied. Paste it into Copilot Chat.'+note}
+ catch{n.textContent='Copying was blocked by the browser. Try again, or use a different browser.'}
+});
 $('f').addEventListener('submit',e=>{e.preventDefault();write()});
 $('type').addEventListener('change',()=>{const v=$('type').value;if(v){status('Rewriting for '+ACTS[v].name+'...');write(v)}});
 $('redo').addEventListener('click',()=>write(meta?.activity||''));
