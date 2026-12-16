@@ -96,6 +96,7 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 .saved li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
 .saved button{background:none;border:0;color:var(--acc);font:500 17px Calibri,Carlito,"Segoe UI",Arial,sans-serif;cursor:pointer;min-height:40px;padding:0 6px}
 #copilot{margin-top:28px}#copilot a{color:var(--acc)}.steps2{margin:0 0 14px;padding-left:22px}.steps2 li{margin:6px 0}
+.xunits details{border:1px solid var(--line);border-radius:10px;background:var(--field);margin:0 0 8px;padding:0 14px}.xunits summary{cursor:pointer;padding:10px 0;font-weight:600}.xunits label{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;font-weight:400}.xunits label input{margin-top:4px;flex:none;width:18px;height:18px;min-height:0;padding:0}.xunits label span{flex:1;min-width:0}.xunits .none{color:var(--soft);font-size:16px;margin:0}
 </style>
 </head>
 <body>
@@ -171,6 +172,8 @@ summary{cursor:pointer;font-weight:500;min-height:32px}
 <div class="cgrid wide" id="outs" role="group" aria-labelledby="outlbl"></div>
 <label id="courselbl">Courses you teach <small>(tick all that apply)</small></label>
 <div class="cgrid" id="course" role="group" aria-labelledby="courselbl"></div>
+<label id="xulbl">Units to add in the reflection <small>(optional: tick any other units you will apply this PD to)</small></label>
+<div class="xunits" id="xunits" role="group" aria-labelledby="xulbl"></div>
 <div class="seg" id="len" role="group" aria-label="Length" hidden>
 <button type="button" data-v="concise" aria-pressed="true">Concise (~150 words)</button>
 <button type="button" data-v="fuller" aria-pressed="false">Fuller (~250 words)</button>
@@ -320,8 +323,13 @@ const course=()=>{const sel=COURSES.filter(x=>picked().includes(x[0]));const see
 $('len').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;len=b.dataset.v;[...$('len').children].forEach(x=>x.setAttribute('aria-pressed',x===b));persist()});
 const setLen=v=>{len='fuller';[...$('len').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===len))};
 
-function persist(){store.set(KEY,{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),len,draft:$('draft').value,meta})}
-$('summary').addEventListener('input',persist);$('video').addEventListener('input',persist);['provider','mode','adate'].forEach(k=>$(k).addEventListener('input',persist));$('mode').addEventListener('change',persist);$('course').addEventListener('change',persist);
+function persist(){store.set(KEY,{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),xunits:xunits(),len,draft:$('draft').value,meta})}
+$('summary').addEventListener('input',persist);$('video').addEventListener('input',persist);['provider','mode','adate'].forEach(k=>$(k).addEventListener('input',persist));$('mode').addEventListener('change',persist);const xunits=()=>[...$('xunits').querySelectorAll('input:checked')].map(x=>x.value);
+function renderX(keep){const k=new Set(keep||xunits()),sel=COURSES.filter(x=>picked().includes(x[0]));
+ $('xunits').innerHTML=sel.length?sel.map(([c,l])=>{const any=l.some(([u])=>k.has(u));return`<details${any?' open':''}><summary>${esc(c)} units</summary>${l.map(([u,t])=>`<label><input type="checkbox" value="${esc(u)}"${k.has(u)?' checked':''}><span><b>${esc(u)}</b> ${esc(t)}</span></label>`).join('')}</details>`}).join(''):'<p class="none">Tick a course above to see its units.</p>'}
+renderX([]);
+$('course').addEventListener('change',()=>{renderX();persist()});
+$('xunits').addEventListener('change',persist);
 $('draft').addEventListener('input',()=>{count();persist();$('review').hidden=true});
 function count(){const n=($('draft').value.match(/\S+/g)||[]).length;$('wc').textContent=n+(n===1?' word':' words')}
 function status(t,err){$('status').textContent=t;$('status').className='status'+(err?' err':'')}
@@ -436,7 +444,7 @@ ${GUIDE}
 Steps:
 1. ${fa?`The activity type is "${fa.name}" (id ${fa.id}, category ${fa.cat}).`:'Identify which activity type from the list below best matches the PD (give its id).'}
 2. Identify which currency factors it addresses, using these keys: ${Object.entries(FACT).map(([k,v])=>`${k} = ${v}`).join('; ')}.
-3. From the unit lists of the course(s) taught, choose the units that genuinely relate to this PD, judging by the unit titles: one to three in total for a single course, and at most two per course (no more than six in total) when several courses are taught. If none clearly fit a course, choose none from it. Never invent unit codes.
+3. From the unit lists of the course(s) taught, choose the units that genuinely relate to this PD, judging by the unit titles: one to three in total for a single course, and at most two per course (no more than six in total) when several courses are taught. If none clearly fit a course, choose none from it. Never invent unit codes.${xunits().length?` The teacher has also chosen these units, which must be included and named in the Impact section and in "units": ${xunits().map(u=>`${u} ${UNIT[u]||''}`).join('; ')}.`:''}
 4. Write the reflection in three sections.
  Activity: what the teacher did, the PD's name, provider, date and focus, using only details in the summary.
  Outcome: what the teacher learned or updated, drawn from the PD's content. Be specific about the strategies, tools, knowledge or practices covered.
@@ -589,6 +597,9 @@ function localDraft(summary,material,c,forceAct){
  const v=draftCore(summary,material,c,forceAct);
  const text=[summary,material].filter(Boolean).join('\n\n').replace(/^--- .+? ---$/gm,'');
  const A=v.activitySection.split(/(?<=[.!?])\s+/),O=v.outcomeSection.split(/(?<=[.!?])\s+/),I=v.impactSection.split(/(?<=[.!?])\s+/);
+ const ex=xunits().filter(u=>UNIT[u]&&c[1].some(([y])=>y===u)),miss=ex.filter(u=>!v.impactSection.includes(u));
+ if(miss.length)I.push(`I will also apply this learning in ${miss.map(u=>`${u} ${UNIT[u]}`).join('; ')}.`);
+ v.units=[...new Set([...v.units,...ex])];
  const total=()=>wc(A.join(' '))+wc(O.join(' '))+wc(I.join(' '));
  const more=[...keySents(summary||'',8),...keySents(material||'',8,true)].map(toPast).filter(x=>{if(A.includes(x)||O.includes(x))return false;const w=(x.match(/[A-Za-z]{4,}/g)||[]).map(stem),aw=new Set((A.join(' ').match(/[A-Za-z]{4,}/g)||[]).map(stem));return w.filter(z=>aw.has(z)).length<w.length*.5});
  const ben=[...new Set(outs().map(o=>BENEFIT[o]).filter(Boolean))].slice(0,2);
@@ -697,7 +708,7 @@ async function write(forceAct){
   if(B(summary)+B(g.material)>60000)status('Reading a long transcript. This can take a minute or two...');
   const v=await sample.json(prompt(summary,c,forceAct,g.material,g.images.length),{signal:busy.signal,modelTier:'default',cache:false,...(g.images.length?{images:g.images}:{})});
   var skippedNote=(g.problems.length?` Could not read: ${g.problems.join(', ')}.`:'')+(cut?' Your material was very long, so only the first part (about 3 hours of transcript) was used.':'');
-  const units=(Array.isArray(v?.units)?v.units:[]).filter(u=>c[1].some(([x])=>x===u)).slice(0,6);
+  const units=[...new Set([...(Array.isArray(v?.units)?v.units:[]),...xunits()])].filter(u=>c[1].some(([x])=>x===u)).slice(0,10);
   const act=forceAct||(ACTS[v?.activity]?v.activity:'');
   const factors=(Array.isArray(v?.factors)?v.factors:[]).filter(k=>FACT[k]);
   const secs=[['Activity',v?.activitySection],['Outcome',v?.outcomeSection],['Impact',v?.impactSection]].filter(([,t])=>typeof t==='string'&&t.trim());
@@ -757,7 +768,7 @@ Instructions:
 - Use three headings: Activity, Outcome, Impact.
 - Activity: say what the PD was, who ran it, when and how I took part, and its focus.
 - Outcome: say specifically what I learned or updated${outs().length?', focusing on what I gained (listed below)':''}.
-- Impact: say how I will apply it in my teaching (future tense, "I will..."), and name 1 to 3 of the most relevant units from my courses below by code and title.
+- Impact: say how I will apply it in my teaching (future tense, "I will..."), and name 1 to 3 of the most relevant units from my courses below by code and title.${xunits().length?` Also include these units, which I have chosen: ${xunits().map(u=>`${u} ${UNIT[u]||''}`).join('; ')}.`:''}
 - Write in the first person, Australian English, concise and professional, between 200 and 250 words in total.
 - Match the verb to how the teacher took part, as given by the delivery mode: for example "watched a recording of" for a recording, "listened to" for a podcast, "read" for reading, "completed" for a self-paced module, "attended" only for a live or face-to-face event. Keep the provider, date and activity type exactly as given.
 - Use only facts from my details. Do not invent dates, names, numbers or quotes. Do not mention missing information.
@@ -855,10 +866,10 @@ function renderSaved(){
 $('save').addEventListener('click',()=>{
  if(!$('draft').value.trim()){status('Nothing to save yet.',true);return}
  const s=store.get(SKEY,[]);const first=$('summary').value.trim().split(/[.\n]/)[0].slice(0,60)||'Reflection';
- s.unshift({name:`${first} · ${new Date().toLocaleDateString('en-AU')}`,d:{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),len,draft:$('draft').value,meta}});
+ s.unshift({name:`${first} · ${new Date().toLocaleDateString('en-AU')}`,d:{summary:$('summary').value,video:$('video').value,provider:$('provider').value,mode:$('mode').value,adate:$('adate').value,outs:outs(),course:picked(),xunits:xunits(),len,draft:$('draft').value,meta}});
  store.set(SKEY,s.slice(0,30));renderSaved();status('Saved in this browser.');
 });
-function restore(d){if(!d)return;$('summary').value=d.summary||'';$('video').value=d.video||'';$('provider').value=d.provider||'';$('mode').value=[...$('mode').options].some(o=>o.value===d.mode)?d.mode:'';$('adate').value=d.adate||'';setOuts(d.outs);setPicked(d.course);setLen(d.len);$('draft').value=d.draft||'';meta=d.meta&&Array.isArray(d.meta.units)?d.meta:null;count();renderMeta()}
+function restore(d){if(!d)return;$('summary').value=d.summary||'';$('video').value=d.video||'';$('provider').value=d.provider||'';$('mode').value=[...$('mode').options].some(o=>o.value===d.mode)?d.mode:'';$('adate').value=d.adate||'';setOuts(d.outs);setPicked(d.course);renderX(d.xunits||[]);setLen(d.len);$('draft').value=d.draft||'';meta=d.meta&&Array.isArray(d.meta.units)?d.meta:null;count();renderMeta()}
 $('savedList').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const s=store.get(SKEY,[]),i=+b.dataset.i;
  if(b.dataset.a==='open'){restore(s[i].d);persist();$('review').hidden=true;status('Opened.')}
@@ -868,7 +879,7 @@ $('savedList').addEventListener('click',e=>{
 let armed=false;
 $('clear').addEventListener('click',()=>{
  if(!armed){armed=true;$('clear').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('clear').textContent='Clear'},3000);return}
- armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');
+ armed=false;$('clear').textContent='Clear';$('summary').value='';$('video').value='';$('provider').value='';$('mode').value='';$('adate').value='';setOuts([]);renderX([]);files=[];renderFiles();lastMaterial='';$('draft').value='';meta=null;count();renderMeta();persist();$('review').hidden=true;status('Cleared.');
 });
 
 $('sample').addEventListener('click',()=>{
