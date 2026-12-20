@@ -544,7 +544,7 @@ function pickUnits(text,courses){
    THEMES.forEach(([tre,ure])=>{if(tre.test(text)&&ure.test(n))s+=2});
    SKRE.forEach((re,i)=>{if(i!==6&&re.test(text)&&USK[u]?.has(i))s+=2});
    const tl=textLevel(text);if(tl&&s>0&&tl(ULV[u]??2))s+=.5;return[u,s]}).sort((a,b)=>b[1]-a[1]);
-  let pick=sc.filter(x=>x[1]>=2).slice(0,2).map(x=>x[0]);
+  let pick=sc.filter(x=>x[1]>=2).slice(0,courses.length>3?1:2).map(x=>x[0]);
   if(!pick.length){const codes=l.map(([u])=>u);for(const r of matchSamples(text,course(),'').slice(0,8)){const hit=r.x.u.find(u=>codes.includes(u));if(hit){pick=[hit];break}}}
   if(!pick.length&&sc[0]&&sc[0][1]>=1)pick=[sc[0][0]];
   if(!pick.length){const g=l.find(([,n])=>/spoken|speak|exchange|interact|communicat|participat/i.test(n))||l[0];if(g)pick=[g[0]]}
