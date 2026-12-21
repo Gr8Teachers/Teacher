@@ -363,10 +363,10 @@ function addFiles(list){
   if(!k||f.size>50e6||files.length>=MAXF){skipped++;continue}
   files.push(f);
   if(k==='old'){f.info='old format: please save it as .pptx, .docx or PDF and upload that';f.res=Promise.resolve({text:'',imgs:[],bad:true});continue}
-  if(k==='image'){f.info=sample?'image, Claude will look at it':'image (pictures can\'t be read here, so add a few lines about it)';f.res=shrink(f).then(b=>({text:'',imgs:[b]}));continue}
+  if(k==='image'){f.info=sample?'image, Claude will look at it':'image, the text in it will be read';f.res=shrink(f).then(b=>({text:'',imgs:[b]}));continue}
   f.res=readOne(f).then(r=>{
    const w=words(r.text);
-   f.info=k==='slides'?`${r.n} slide${r.n===1?'':'s'} read, ${w.toLocaleString()} words`+(r.imgs.length?`, plus ${r.imgs.length} slide picture${r.imgs.length>1?'s':''}`:''):w?`${w.toLocaleString()} words read`:'no text found';
+   f.info=r.scanned?`scanned PDF, ${r.imgs.length} page${r.imgs.length>1?'s':''} will be read as pictures`:k==='slides'?`${r.n} slide${r.n===1?'':'s'} read, ${w.toLocaleString()} words`+(r.imgs.length?`, plus ${r.imgs.length} slide picture${r.imgs.length>1?'s':''}`:''):w?`${w.toLocaleString()} words read`:'no text found';
    if(!w&&!r.imgs.length){f.info=k==='PDF'?'no text found (it may be scanned): try screenshots instead':'no text found';r.bad=true}
    renderFiles();return r;
   }).catch(()=>{f.info='could not read this file: try saving it as PDF, or upload screenshots';renderFiles();return{text:'',imgs:[],bad:true}});
@@ -413,9 +413,21 @@ async function readOne(f){
   const P=await loadLib(PDFJS,'pdfjsLib');P.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const pdf=await P.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const out=[];
   for(let i=1;i<=Math.min(pdf.numPages,80);i++){const c=await (await pdf.getPage(i)).getTextContent();out.push(c.items.map(x=>x.str).join(' '))}
-  return{text:out.join('\n'),imgs:[]};
+  const text=out.join('\n'),imgs=[];
+  // Scanned PDF (no text layer): turn the first pages into pictures so their text can be read
+  if(words(text)<20){for(let i=1;i<=Math.min(pdf.numPages,6);i++){try{const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.6}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,'image/jpeg',.85)))}catch{}}}
+  return{text,imgs:imgs.filter(Boolean),scanned:imgs.length>0};
  }
  return{text:'',imgs:[]};
+}
+// Read text in pictures (screenshots, photos of slides) without Claude, using Tesseract hosted next to this page in ocr/
+async function ocrImages(blobs){
+ const T=await loadLib('ocr/tesseract.min.js','Tesseract'),base=new URL('ocr/',location.href).href;
+ const w=await T.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,workerBlobURL:false});
+ const out=[];
+ try{for(const b of blobs.slice(0,10)){const r=await w.recognize(b);const t=(r.data.lines||[]).filter(l=>l.confidence>55).map(l=>l.text.trim()).filter(l=>/[A-Za-z]{3}/.test(l)).join('\n');out.push(t||(r.data.confidence>55?r.data.text.trim():''))}}
+ finally{await w.terminate()}
+ return out;
 }
 async function shrink(f){
  try{const bmp=await createImageBitmap(f);const s=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(s===1&&f.size<1.5e6)return f;
@@ -524,7 +536,41 @@ function toPast(x){
   .replace(/\b(explores|covers|introduces|examines|focuses|provides|offers|outlines|highlights|demonstrates|shares|discusses|looks)\b/gi,v=>PRES[v.toLowerCase()]).replace(/^This (\d[\w-]* )?(webinar|workshop|session|course|presentation|seminar|program|module|podcast|episode|article|chapter|book)\b/,'The $1$2').replace(/^(We|I) (find|found|think|know|believe|have found) that /,'The presenter explained that ').replace(/^So,? /,'').replace(/^[a-z]/,m=>m.toUpperCase())
   .replace(/\byou\b/gi,'participants').replace(/\byour\b/gi,'their');
 }
+// Pull slide titles and bullet points out of uploaded material for the built-in writer
+const IMPV=new Set('use teach review choose plan revisit give ask model provide create build encourage check record practise practice introduce focus include start set allow keep avoid try design adapt break pre-teach scaffold repeat display let help make get group pair label read write listen recycle highlight explain show embed link connect support offer invite share map sequence chunk simplify differentiate observe monitor collect test identify select prepare encourage elicit drill personalise personalize celebrate value respect build reflect'.split(' '));
+const DECV=/\b(is|are|was|were|need|needs|helps?|predicts?|improves?|supports?|can|should|may|benefits?|increases?|reduces?|requires?|leads?|makes?|depends?|affects?|matters?|works?|means?|shows?|struggle|struggles|learn|learns|remember|remembers|forget|forgets)\b/i;
+const SKIPT=/^(agenda|overview|welcome|introductions?|questions?|q ?& ?a|thank you|thanks|references?|resources|further reading|activity|activities|discussion|reflection|try it|break|contents|summary|next steps|contact|about (me|us)|housekeeping|learning (objectives|outcomes)|objectives|today)\b/i;
+function lcFirst(s){return /^[A-Z][a-z]/.test(s)&&!/^(I|English|Australian?|Aboriginal|Torres|TAFE|AMEP|LWA|ACTA|ATESOL|ESOL|EAL|Centrelink|Medicare|Microsoft|Copilot|Teams|Moodle|Canvas|Google|Monday|Tuesday|Wednesday|Thursday|Friday)\b/.test(s)?s[0].toLowerCase()+s.slice(1):s}
+const cw=t=>(t.match(/[A-Za-z]{4,}/g)||[]).map(stem).filter(w=>!STOP.has(w)),ovl=(a,b)=>{const A=cw(a),B=new Set(cw(b));return A.length?A.filter(w=>B.has(w)).length/A.length:0};
+const andList=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]||'';
+function digest(m){
+ if(!m||!m.trim())return null;
+ m=m.replace(/^--- .+? ---$/gm,'').split(/\n\s*Speaker notes:\n/)[0];
+ const slides=/^Slide \d+:/m.test(m);
+ const blocks=slides?m.split(/\n?(?=^Slide \d+:)/m).map(b=>b.replace(/^Slide \d+:\s*/,'').split(/\n/).map(x=>x.trim()).filter(Boolean)).filter(b=>b.length):[m.split(/\n/).map(x=>x.trim()).filter(Boolean).flatMap(x=>x.split(/\s+/).length>30?x.split(/(?<=[.!?])\s+/):[x])];
+ let title='',topics=[],pts=[];
+ const isHead=x=>{const w=x.split(/\s+/).length;return w>=1&&w<=10&&!/[.!?;,]$/.test(x.trim())&&/[A-Za-z]{3}/.test(x)&&!/https?:|@|\d{4,}/.test(x)&&!IMPV.has(x.trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z-]/g,''))};
+ const tidy=x=>x.replace(/^[^A-Za-z0-9"'(]{1,3}\s+/,'').replace(/^[\s•▪●◦\-–*>✓✔\d.)]+/,'').replace(/[\s.;:,]+$/,'').replace(/\s+/g,' ').trim();
+ blocks.forEach((b,i)=>{
+  if(slides){
+   const t=tidy(b[0]);
+   if(i===0){title=t;if(b.length>=4)pts.push(...b.slice(1).map(tidy));return}
+   if(SKIPT.test(t))return;
+   if(isHead(b[0])&&t.split(' ').length>=2)topics.push(t);
+   pts.push(...b.slice(1).map(tidy));
+  }else{
+   if(!title&&isHead(b[0]))title=tidy(b[0]);
+   b.slice(title&&b[0].includes(title)?1:0).forEach(x=>{const t=tidy(x);if(isHead(x)&&t.split(' ').length>=2&&!SKIPT.test(t))topics.push(t);else if(t.split(/\s+/).length<=30)pts.push(t)});
+  }
+ });
+ pts=pts.map(x=>x.replace(/^(research|studies|evidence) (shows?|suggests?|has shown|have shown) that /i,'')).filter(x=>{const w=x.split(/\s+/).length;return w>=4&&w<=30&&!/^(today|this (webinar|session|workshop|course|module|presentation)|in this|welcome|thanks?)\b/i.test(x)&&!/https?:|www\.|@|\bclick\b|\bslide\b|\b(we|us|our|you)\b/i.test(x)&&!FILL.test(x)}).map(x=>x.replace(/\byour\b/gi,'my'));
+ const seen=new Set();topics=topics.filter(t=>{const k=t.toLowerCase();if(seen.has(k)||k===title.toLowerCase())return false;seen.add(k);return true}).slice(0,6);
+ const first=x=>x.split(/\s+/)[0].toLowerCase().replace(/[^a-z-]/g,'');
+ const imp=pts.filter(x=>IMPV.has(first(x))),dec=pts.filter(x=>!IMPV.has(first(x))&&DECV.test(x)),noun=pts.filter(x=>!IMPV.has(first(x))&&!DECV.test(x)&&x.split(/\s+/).length<=12);
+ return{title,topics,imp:[...new Set(imp)],dec:[...new Set(dec)],noun:[...new Set(noun)]};
+}
 function topicOf(t){
+ t=t.replace(/^Slide \d+:\s*$/gm,'').replace(/^Slide \d+:\s*/gm,'');
  const first=(t.split(/\n/).map(x=>x.trim()).find(x=>x.length>3)||'');
  if(first.length<=90&&!/[.!?]$/.test(first)&&first.split(/\s+/).length<=14)return{title:first.replace(/^(title|topic)\s*:\s*/i,'')};
  const m=t.match(/\b(?:on|about|explores?|explored|covers?|covered|discuss(?:es|ed)|introduces?|focus(?:es|ing|ed)? on|looks at|looked at)\s+([^.;:!?\n]{8,90})/i);
@@ -685,7 +731,7 @@ function localDraft(summary,material,c,forceAct){
  if(miss.length)I.push(`I will also apply this learning in ${miss.map(u=>`${u} ${UNIT[u]}`).join('; ')}.`);
  v.units=[...new Set([...v.units,...ex])];
  const total=()=>wc(A.join(' '))+wc(O.join(' '))+wc(I.join(' '));
- const more=[...keySents(summary||'',8),...keySents(material||'',8,true)].map(toPast).filter(x=>{if(A.includes(x)||O.includes(x))return false;const w=(x.match(/[A-Za-z]{4,}/g)||[]).map(stem),aw=new Set((A.join(' ').match(/[A-Za-z]{4,}/g)||[]).map(stem));return w.filter(z=>aw.has(z)).length<w.length*.5});
+ const more=[...keySents(summary||'',8),...keySents(material||'',8,true)].map(toPast).filter(x=>{if(A.includes(x)||O.includes(x))return false;const w=(x.match(/[A-Za-z]{4,}/g)||[]).map(stem),aw=new Set((A.join(' ').match(/[A-Za-z]{4,}/g)||[]).map(stem));return w.filter(z=>aw.has(z)).length<w.length*.5&&ovl(x,O.join(' ')+' '+I.join(' '))<.5});
  const ben=[...new Set(outs().map(o=>BENEFIT[o]).filter(Boolean))].slice(0,2);
  const extras=[
   ['I',`${pick(['This will help my learners','This should help my learners','As a result, my learners will be better able to'])} ${ben.length?ben.join(' and '):'get clearer, better-supported practice in the skills they need'}.`.replace(/better able to get/,'able to get')],
@@ -705,13 +751,14 @@ function localDraft(summary,material,c,forceAct){
 function draftCore(summary,material,c,forceAct){
  const fileT=[...material.matchAll(/^--- (.+?) ---$/gm)].map(m=>m[1].replace(/\.[a-z0-9]+$/i,'').replace(/[-_]+/g,' ').replace(/\b(week|wk|day|session|module|lesson|part|slides?|ppt|pptx|pdf|docx?|final|v)\s*\d*\b/gi,' ').replace(/^[\s\d.]+/,'').replace(/\s+/g,' ').trim()).filter(x=>x.split(' ').length>=2);
  material=material.replace(/^--- .+? ---$/gm,'');
+ const dg=digest(material);
  const text=[summary,material].filter(Boolean).join('\n\n');
  const act=forceAct||pickAct(text),A=ACTS[act];
  const units=pickUnits(text,c[2]);
  const factors=(A.f||[]).filter(k=>k==='P'||(k==='T'&&THEMES[0][0].test(text))||(k==='L'&&LAW.test(text)));
  if(!factors.length&&A.f?.length)factors.push(A.f[0]);
  const fuller=len==='fuller';
- let {title,topic}=summary?topicOf(summary):{};if(!title&&!topic&&fileT[0])title=fileT[0].charAt(0).toUpperCase()+fileT[0].slice(1);if(!title&&!topic&&!summary)({title,topic}=topicOf(material));
+ let {title,topic}=summary?topicOf(summary):{};if(!title&&!topic&&dg?.title&&dg.title.split(' ').length>=2)title=dg.title;if(!title&&!topic&&fileT[0])title=fileT[0].charAt(0).toUpperCase()+fileT[0].slice(1);if(!title&&!topic&&!summary)({title,topic}=topicOf(material));
  const body=title?text.replace(title,''):text;
  const prov=$('provider').value.trim(),mode=$('mode').value,ad=$('adate').value;
  let date='';if(ad){const[y,m,d]=ad.split('-').map(Number);date=new Date(y,m-1,d).toLocaleDateString('en-AU',{month:'long',year:'numeric'})}
@@ -728,22 +775,29 @@ function draftCore(summary,material,c,forceAct){
  const sb=summary?(title?summary.replace(title,''):summary):'';
  const ks=[...keySents(sb,fuller?4:3),...keySents(material,fuller?4:3,true)].slice(0,fuller?5:4).filter(x=>{const w=(x.match(/[A-Za-z]{4,}/g)||[]).map(stem);return w.filter(z=>s1w.has(z)).length<w.length*.4}).slice(0,fuller?3:2).map(toPast).map(x=>x.replace(/^(This|The) (webinar|workshop|session|course|presentation|seminar|program|module)/,'The $2'));
  if(ks[0]&&/^I (\w+ed|read|took|went|met|did|gave|ran|heard|saw|joined|spent|led|taught|wrote|sat)\b/.test(ks[0])&&summary.trim().startsWith(ks[0].slice(0,20))){s1=(date?`In ${date}, `:'')+(date?ks[0]:ks[0]);ks.shift()}
- const activity=[s1,...ks].join(' ');
+ const nn0=noun.replace(/^TAFE NSW /,'');
+ const topS=dg&&dg.topics.length>=2&&!/membership/.test(noun)?`${pick(['The','This'])} ${nn0} ${pick(['covered','focused on','looked at'])} ${andList(dg.topics.slice(0,4).map(lcFirst))}.`:'';
+ const usedP=new Set([...(dg?.dec.slice(0,2)||[]),...(dg?.imp.slice(0,3)||[])].map(x=>x.toLowerCase().slice(0,25)));
+ const activity=[s1,topS,...ks.filter(x=>![...usedP].some(u=>x.toLowerCase().includes(u)))].filter(Boolean).join(' ');
+ const usedImp=dg&&!dg.dec.length&&dg.noun.length<2&&dg.imp.length?1:0;
+ const ptsS=!dg?'':dg.dec.length?`I learned that ${dg.dec.slice(0,2).map(x=>lcFirst(x)).join(', and that ')}.`:dg.noun.length>=2?`I learned about ${andList(dg.noun.slice(0,3).map(lcFirst))}.`:dg.imp.length?`I learned how to ${lcFirst(dg.imp[0])}.`:'';
+ const impS=dg?dg.imp.slice(usedImp,usedImp+3).map((x,i)=>`I will ${i?'also ':''}${lcFirst(x)}.`):[];
  let chosen=outs().filter(o=>OUTMAP[o]);
  if(!chosen.length){chosen=['New / refreshed teaching strategies'];if(THEMES[0][0].test(text))chosen.unshift('Technology or system knowledge');if(/assess/i.test(text))chosen.push('Improved assessment practices')}
  chosen=chosen.slice(0,fuller?3:2);
  const subj=title||topic||'the content covered';
  const oList=chosen.map(o=>pick(OUTV[o]?.[0]||[OUTMAP[o][0]]));
  const nn=noun.replace(/^TAFE NSW /,''),sj=subj.charAt(0).toLowerCase()+subj.slice(1);
- const outcome=`${pick(['Through','From','As a result of'])} this ${nn}, I ${oList.length>1?oList.slice(0,-1).join(', ')+' and '+oList.at(-1):oList[0]}.`+(fuller?' '+pick([`In particular, it gave me a clearer view of ${sj} and how it relates to adult learners of English.`,`In particular, I now have a better understanding of ${sj} and how it applies to adult learners of English.`,`This helped me see how ${sj} applies to the adult learners of English I teach.`]):` This relates directly to my work with adult learners of English.`);
+ const outcome=`${pick(['Through','From','As a result of'])} this ${nn}, I ${oList.length>1?oList.slice(0,-1).join(', ')+' and '+oList.at(-1):oList[0]}.`+(ptsS?' '+ptsS:fuller?' '+pick([`In particular, it gave me a clearer view of ${sj} and how it relates to adult learners of English.`,`In particular, I now have a better understanding of ${sj} and how it applies to adult learners of English.`,`This helped me see how ${sj} applies to the adult learners of English I teach.`]):` This relates directly to my work with adult learners of English.`);
  const perC=c[2].map(([,l])=>units.find(u=>l.some(([y])=>y===u))).filter(Boolean),uSel=[...new Set(c[2].length>1?perC:units)].slice(0,4);
  const unitTxt=uSel.length?uSel.map(u=>`${u} ${UNIT[u]}`).join('; '):'';
  const aList=chosen.map(o=>pick(OUTV[o]?.[1]||[OUTMAP[o][1]]));
  const cl=c[2].map(x=>x[0]),cTxt=cl.length>1?cl.slice(0,-1).join(', ')+' and '+cl.at(-1):cl[0];
  const ms=matchSamples(text,c,act),near=ms.filter((r,i)=>i<3&&r.strong&&r.sc>=ms[0].sc*.85),best=near.length?pick(near):ms[0];
- if(best?.strong){
+ const rich=dg&&(dg.dec.length+dg.imp.length+dg.noun.length)>=2;
+ if(best?.strong&&(!rich||best.kw>=14)){
   const x=best.x,sm=mapBySkill(x,c[2]),tu=sm.length?sm:units.length?units:x.u.filter(u=>c[1].some(([y])=>y===u));
-  const os=keepSupported(adaptSample(x.O,tu,cTxt),text),is=keepSupported(adaptSample(x.I,tu,cTxt),text);
+  const os=keepSupported(adaptSample(x.O,tu,cTxt),text).filter((s,i,a)=>!(i===0&&/^(I also|They|Them|These|It)\b/.test(s))),is=keepSupported(adaptSample(x.I,tu,cTxt),text);
   if(os.length&&is.some(z=>/^I will/.test(z))){
    const u2=tu.length?tu:units,uT=u2.length?u2.slice(0,2).map(u=>`${u} ${UNIT[u]}`).join('; '):'';
    let imp=is.join(' ');
@@ -751,10 +805,15 @@ function draftCore(summary,material,c,forceAct){
     c[2].forEach(([,l])=>{if(l.some(([y])=>u2.includes(y)))return;let b=null,bs=0;l.forEach(([u])=>{const us=[...(USK[u]||[])],ov=us.filter(k=>su.has(k)).length*2+us.filter(k=>x.s.includes(k)).length+(us.includes(x.s[0])?2:0);if(ov>bs){bs=ov;b=u}});if(b)add.push(b)});
     if(add.length){u2.push(...add);imp+=` I will also use this approach in ${add.map(u=>`${u} ${UNIT[u]}`).join('; ')}.`}}
    if(!/\b(?:VU|NAT)\d{5,9}\b|\d{5}(?:VIC|NAT)|901-00038/.test(imp))imp=`I will apply this in my ${cTxt} classes${uT?`, particularly in ${uT}`:''}. `+imp.replace(/^I will /,'I will also ');
+   if(ptsS&&ovl(ptsS,os.join(' '))<.5)os.splice(1,9,ptsS);
+   const impS2=impS.filter(s=>ovl(s,imp)<.4).slice(0,2);
+   if(impS2.length)imp=imp.replace(/^([^.]+\. )/,'$1'+impS2.map(s=>s.replace(/^I will (also )?/,'I will also ')).join(' ')+' ');
    return{activity:act,factors,units:u2,activitySection:activity,outcomeSection:vary(os.join(' ')),impactSection:vary(imp),sample:x};
   }
  }
- const impact=vary(`${pick(['I will apply this in my','I will put this learning into practice in my','I will use what I learned in my'])} ${cTxt} classes${unitTxt?`, ${pick(['particularly','especially','with a focus on'])} ${unitTxt}`:''}. `+aList.map((a,i)=>`I will ${i?'also ':''}${a}.`).join(' '));
+ const intro=`${pick(['I will apply this in my','I will put this learning into practice in my','I will use what I learned in my'])} ${cTxt} classes${unitTxt?`, ${pick(['particularly','especially','with a focus on'])} ${unitTxt}`:''}.`;
+ const gen=aList.slice(0,impS.length>1?1:2).map((a,i)=>`I will ${i||impS.length?'also ':''}${a}.`);
+ const impact=vary([intro,...impS.slice(0,2),...gen].join(' '));
  return{activity:act,factors,units,activitySection:activity,outcomeSection:outcome,impactSection:impact};
 }
 
@@ -767,8 +826,12 @@ async function write(forceAct){
  if(!sample){
   let g={material:'',images:[],problems:[]};
   if(files.length){status('Reading your files...');g=await gather()}
-  const pics=files.filter(f=>kind(f)==='image').map(f=>f.name);
-  if(!summary&&!g.material){status(pics.length?'Pictures can\'t be read here. Paste or type a few lines about the PD instead.':'Could not read any of the files. Try pasting a summary instead.',true);return}
+  let pics=files.filter(f=>kind(f)==='image').map(f=>f.name);
+  if(g.images.length){status('Reading the text in your pictures. This can take a little while...');
+   try{const t=await ocrImages(g.images),got=t.filter(x=>x&&x.split(/\s+/).length>=3);
+    if(got.length){g.material=[g.material,...got.map((x,i)=>`Slide ${i+1}:\n${x}`)].filter(Boolean).join('\n\n');pics=t.length>=pics.length&&got.length===t.length?[]:pics.length&&!got.length?pics:[]}}
+   catch(e){}}
+  if(!summary&&!g.material){status(pics.length?'No text could be found in your pictures. Paste or type a few lines about the PD instead.':'Could not read any of the files. Try pasting a summary instead.',true);return}
   lastMaterial=g.material;
   const v=localDraft(summary,g.material,c,forceAct);
   $('draft').value=[['Activity',v.activitySection],['Outcome',v.outcomeSection],['Impact',v.impactSection]].map(([h,t])=>`${h}\n${t}`).join('\n\n');
@@ -776,7 +839,7 @@ async function write(forceAct){
   count();renderMeta();persist();$('redo').hidden=false;dirty=false;setGo();
   showChecks(localCheck($('draft').value,{title:summary||'x'}),'Quick automatic check. Items marked ? need your own judgement.');
   const skip=[...g.problems,...pics];
-  status((v.sample?`Done. The Outcome and Impact are adapted from sample ${v.sample.n}, "${v.sample.t}", in the sample library. Check they match what you actually learned and plan to do, and edit anything you like before you copy it.`:'Done. This is a general reflection built from your summary. Read it through and edit anything you like before you copy it.')+(skip.length?` Not used: ${skip.join(', ')}.`:''));
+  status((v.sample?`Done. The Outcome and Impact are adapted from sample ${v.sample.n}, "${v.sample.t}", in the sample library. Check they match what you actually learned and plan to do, and edit anything you like before you copy it.`:(g.material?'Done. This is a general reflection built from '+(summary?'your summary and files.':'your files.'):'Done. This is a general reflection built from your summary.')+' Read it through and edit anything you like before you copy it.')+(skip.length?` Not used: ${skip.join(', ')}.`:''));
   return}
  busy?.abort();busy=new AbortController();
  $('go').disabled=$('redo').disabled=true;status('Reading your PD summary and writing your reflection...');
