@@ -14,9 +14,9 @@ main.in{max-width:1328px}main{display:grid;grid-template-columns:250px minmax(0,
 #ftoggle{display:none}
 .opt{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:15px}.opt input{accent-color:var(--ink);flex:none}.opt span{flex:1;overflow-wrap:anywhere}.opt small{color:var(--soft);font-variant-numeric:tabular-nums}
 .opt.z{opacity:.5}.facet{padding-bottom:8px;max-height:310px;overflow:auto}.hint{font-size:13.5px;color:var(--soft);margin:0 0 6px}
-#shelf{display:flex;gap:3px;align-items:flex-end;border-bottom:7px solid var(--ink);margin-bottom:22px}
-#shelf button{flex:1 1 0;min-width:0;border:0;border-radius:3px 3px 0 0;color:#fff;padding:12px 0;display:flex;justify-content:flex-start;align-items:center;writing-mode:vertical-rl;transform:rotate(180deg);border-radius:0 0 3px 3px;font-weight:600;font-size:14.5px;white-space:nowrap}
-#shelf button:hover{filter:brightness(1.18)}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px;margin-bottom:24px}
+#shelf button{border:1px solid var(--line);border-left:8px solid var(--c);border-radius:4px;background:var(--sheet);color:var(--ink);padding:11px 14px;text-align:left;font-size:17px;font-weight:600;line-height:1.3}#shelf small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+#shelf button:hover{border-color:var(--c);text-decoration:underline}
 #crumb{margin:0 0 10px;font-size:15px}#crumb button,.path button{all:unset;cursor:pointer;color:var(--link)}#crumb button:hover,.path button:hover{text-decoration:underline}#crumb button:focus-visible,.path button:focus-visible{outline:3px solid #e07a00}
 #bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}#count{font-weight:650}
 .btn{background:#fff;border:1px solid #9aa6bd;border-radius:4px;padding:6px 12px;font-size:15px}.btn:hover{border-color:var(--ink)}
@@ -30,7 +30,7 @@ select{font:inherit;font-size:15px;padding:6px;border:1px solid #9aa6bd;border-r
 .act{display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:14px;white-space:nowrap}.act button{all:unset;cursor:pointer;color:var(--link)}.act button:hover{text-decoration:underline}.act button:focus-visible{outline:3px solid #e07a00}
 mark{background:var(--mark);color:inherit}
 #more{margin:16px auto;display:block}.empty{background:#fff;border:1px solid var(--line);padding:24px}.foot{color:var(--soft);font-size:14px;margin-top:22px;max-width:75ch}
-@media(max-width:820px){header{padding:14px 16px 16px}main{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px 50px}#ftoggle{display:block}#filters:not(.open)>div,#filters:not(.open)>label{display:none}#shelf{flex-wrap:wrap;border:0;gap:6px}#shelf button{writing-mode:horizontal-tb;transform:none;height:auto!important;flex:0 1 auto;padding:7px 11px;border-radius:3px}#list li{grid-template-columns:minmax(0,1fr)}.act{flex-direction:row;gap:16px}}
+@media(max-width:820px){header{padding:14px 16px 16px}main{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px 50px}#ftoggle{display:block}#filters:not(.open)>div,#filters:not(.open)>label{display:none}#shelf{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}#shelf button{padding:10px 11px;font-size:16px}#list li{grid-template-columns:minmax(0,1fr)}.act{flex-direction:row;gap:16px}}
 </style></head><body>
 <header><div class="in"><h1><button id="home">Gr8Teachers resource finder</button></h1>
 <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Search resources" placeholder="Search by title, topic, unit code or folder" disabled></div></header>
@@ -58,8 +58,7 @@ for(const f of F){f.sel=0;const d=el('details');d.open=!!f.open;d.append(el('sum
 {const l=el('label','opt'),c=el('input');c.type='checkbox';c.id='sup';c.onchange=()=>{support=c.checked;run()};l.append(c,el('span','','Show system and support files'));$('#filters').append(l)}
 $('#ftoggle').onclick=e=>{const o=$('#filters').classList.toggle('open');e.target.setAttribute('aria-expanded',o)};
 const roots=[];for(let i=0;i<N;i++)if(par[i]<0)roots.push(i);
-const mx=Math.log(Math.max(...roots.map(r=>nf[r])));
-for(const r of roots){const b=el('button','',names[r]);b.style.background=H[D.l[r]%10];b.style.height=195+Math.round(45*Math.log(nf[r]+1)/mx)+'px';b.title=nf[r].toLocaleString()+' resources';b.onclick=()=>go(r);$('#shelf').append(b)}
+for(const r of roots){const b=el('button','',names[r]);b.style.setProperty('--c',H[D.l[r]%10]);b.append(el('small','',nf[r].toLocaleString()+(names[r]=='Websites'?' websites':' resources')));b.onclick=()=>go(r);$('#shelf').append(b)}
 function go(i){scope=i;$('#q').value='';run();window.scrollTo(0,0)}
 function chain(i){const a=[];for(let p=par[i];p>=0;p=par[p])a.unshift(p);return a}
 function url(i){if(D.url[i])return D.url[i];const c=chain(i);const seg=c.slice(1).concat(par[i]<0?[]:[i]).map(x=>encodeURIComponent(names[x]).replace(/'/g,'%27'));return'https://tafensw.sharepoint.com/'+D.site[D.l[i]].split('/').map(encodeURIComponent).join('/')+(seg.length?'/'+seg.join('/'):'')+([2,3,4].includes(D.k[i])?'?web=1':'')}
