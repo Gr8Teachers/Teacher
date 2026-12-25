@@ -1,4 +1,4 @@
-# TeacherAdmin
+# Teacher
 
 Teacher administration tools in one place.
 
